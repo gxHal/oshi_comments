@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>팬 주접 문구 생성기 | 온 세상이 널 등진다면</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas for saving card as image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Google Fonts: Noto Sans KR & Noto Serif KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'sans-serif'],
+                        serif: ['"Noto Serif KR"', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8f0 100%);
+            min-height: 100vh;
+        }
+
+        /* 부드러운 전환 효과 */
+        .card-transition {
+            transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        /* 토스트 알림 애니메이션 */
+        @keyframes slideUp {
+            from { opacity: 0; transform: translate(-50%, 20px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .toast-enter {
+            animation: slideUp 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between py-8 px-4 sm:px-6">
+
+    <!-- 메인 컨테이너 -->
+    <main class="w-full max-w-2xl mx-auto space-y-6">
+        
+        <!-- 헤더 -->
+        <header class="text-center space-y-2.5">
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                주접 문구 생성기
+            </h1>
+            <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold tracking-wide">
+                <span>✨ 그냥 <span class="underline decoration-indigo-400 decoration-2 underline-offset-2" id="header-target">최애</span>인 상태입니다</span>
+            </div>
+            <p class="text-sm text-slate-500">
+                대상을 입력하면 원하는 주접 문구를 자동으로 완성해 드립니다.
+            </p>
+        </header>
+
+        <!-- 입력 및 옵션 컨트롤 패널 -->
+        <section class="bg-white/90 backdrop-blur-md rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-5">
+            <!-- 문구 템플릿 선택 탭 -->
+            <div class="space-y-2">
+                <label class="block text-sm font-bold text-slate-700">
+                    주접 문구 선택
+                </label>
+                <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 rounded-xl">
+                    <button type="button" class="template-btn py-2.5 px-3 text-xs sm:text-sm font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition cursor-pointer" data-template="1">
+                        1. 나의 전부
+                    </button>
+                    <button type="button" class="template-btn py-2.5 px-3 text-xs sm:text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer" data-template="2">
+                        2. 카페 다녀왔습니다
+                    </button>
+                    <button type="button" class="template-btn py-2.5 px-3 text-xs sm:text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer" data-template="3">
+                        3. 70억 명의 팬
+                    </button>
+                    <button type="button" class="template-btn py-2.5 px-3 text-xs sm:text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer" data-template="4">
+                        4. 제철 탕후루
+                    </button>
+                </div>
+            </div>
+
+            <!-- 입력창 -->
+            <div class="space-y-2 pt-2 border-t border-slate-100">
+                <div class="flex items-center justify-between">
+                    <label for="target-input" class="block text-sm font-bold text-slate-700">
+                        응원할 대상 입력
+                    </label>
+                    <button id="clear-btn" class="text-xs text-slate-400 hover:text-slate-600 transition hidden">
+                        지우기 ✕
+                    </button>
+                </div>
+                <div class="relative flex items-center">
+                    <input 
+                        type="text" 
+                        id="target-input" 
+                        value=""
+                        placeholder="" 
+                        maxlength="25"
+                        class="w-full px-4 py-3.5 text-base sm:text-lg font-medium bg-slate-50 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition placeholder:text-slate-400"
+                    >
+                </div>
+            </div>
+
+            <!-- 세부 설정: 조사 수동 선택 및 카드 테마 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                <!-- 조사 선택 -->
+                <div id="particle-control-group" class="space-y-1.5 transition-opacity duration-200 opacity-40 pointer-events-none">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-bold text-slate-500">조사 설정 (을/를)</label>
+                        <span id="particle-hint" class="text-[11px] text-slate-400">현재 문구 미사용</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                        <button type="button" class="particle-btn py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition" data-mode="auto">자동 감지</button>
+                        <button type="button" class="particle-btn py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition" data-mode="을">~을</button>
+                        <button type="button" class="particle-btn py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition" data-mode="를">~를</button>
+                    </div>
+                </div>
+
+                <!-- 카드 디자인 테마 -->
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-slate-500">카드 테마 스타일</label>
+                    <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                        <button type="button" class="theme-btn py-1.5 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition" data-theme="minimal">화이트</button>
+                        <button type="button" class="theme-btn py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition" data-theme="dark">다크</button>
+                        <button type="button" class="theme-btn py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition" data-theme="pink">러블리</button>
+                        <button type="button" class="theme-btn py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition" data-theme="classic">명언집</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 결과 미리보기 카드 (이미지 저장 대상) -->
+        <section class="relative">
+            <div id="quote-card" class="card-transition rounded-3xl p-7 sm:p-10 shadow-xl bg-white border border-slate-200 text-slate-800 relative overflow-hidden">
+                <!-- 장식용 따옴표 아이콘 -->
+                <div id="quote-icon" class="text-indigo-500/20 mb-4">
+                    <svg class="w-10 h-10" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z"/>
+                    </svg>
+                </div>
+
+                <!-- 생성된 문구 본문 -->
+                <div id="output-text" class="space-y-2.5 text-base sm:text-lg leading-relaxed font-medium break-keep">
+                    <!-- 자바스크립트로 동적 렌더링 -->
+                </div>
+
+                <!-- 하단 워터마크/서명 -->
+                <div id="card-footer" class="mt-8 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+                    <span id="card-badge" class="font-semibold tracking-wider uppercase">OFFICIAL FAN DECLARATION</span>
+                    <span id="card-date"></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 액션 버튼 영역 (복사 / 이미지 저장) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button 
+                id="copy-btn" 
+                type="button"
+                class="w-full py-3.5 px-5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold rounded-2xl shadow-md shadow-indigo-200 flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+                </svg>
+                <span>문구 전체 복사하기</span>
+            </button>
+
+            <button 
+                id="save-img-btn" 
+                type="button"
+                class="w-full py-3.5 px-5 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 border border-slate-200 font-bold rounded-2xl shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+                <svg class="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                <span>카드를 이미지로 저장</span>
+            </button>
+        </section>
+
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="mt-12 text-center text-xs text-slate-400">
+        <p>원하는 대상을 입력하고 SNS나 커뮤니티에 마음을 표현해 보세요!</p>
+    </footer>
+
+    <!-- 커스텀 토스트 메시지 (alert 대체) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-3 rounded-full shadow-lg text-sm font-medium flex items-center gap-2 hidden z-50">
+        <span id="toast-icon">✅</span>
+        <span id="toast-message">클립보드에 복사되었습니다!</span>
+    </div>
+
+    <script>
+        // DOM 요소 참조
+        const targetInput = document.getElementById('target-input');
+        const clearBtn = document.getElementById('clear-btn');
+        const outputText = document.getElementById('output-text');
+        const headerTarget = document.getElementById('header-target');
+        const quoteCard = document.getElementById('quote-card');
+        const quoteIcon = document.getElementById('quote-icon');
+        const cardFooter = document.getElementById('card-footer');
+        const cardBadge = document.getElementById('card-badge');
+        const cardDate = document.getElementById('card-date');
+        const copyBtn = document.getElementById('copy-btn');
+        const saveImgBtn = document.getElementById('save-img-btn');
+        const templateBtns = document.querySelectorAll('.template-btn');
+        const particleControlGroup = document.getElementById('particle-control-group');
+        const particleHint = document.getElementById('particle-hint');
+        const particleBtns = document.querySelectorAll('.particle-btn');
+        const themeBtns = document.querySelectorAll('.theme-btn');
+
+        // 상태 변수
+        let currentTarget = '';
+        let currentTemplate = '1'; // '1': 나의 전부 (기본), '2': 카페 다녀왔습니다
+        let particleMode = 'auto'; // 'auto', '을', '를'
+        let currentTheme = 'minimal'; // 'minimal', 'dark', 'pink', 'classic'
+
+        // 오늘 날짜 표시
+        const today = new Date();
+        cardDate.textContent = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+
+        /**
+         * 한글 받침 유무 판별 후 '을' 또는 '를' 반환
+         */
+        function getEulReul(word) {
+            if (!word) return '을';
+            const lastChar = word.charAt(word.length - 1);
+            const code = lastChar.charCodeAt(0);
+
+            // 한글 완성형(가-힣) 범위인 경우
+            if (code >= 0xAC00 && code <= 0xD7A3) {
+                const jongseong = (code - 0xAC00) % 28;
+                return jongseong > 0 ? '을' : '를';
+            }
+            // 숫자 끝자리 처리 (0, 1, 3, 6, 7, 8은 받침 있음 발음)
+            if (/[013678]/.test(lastChar)) return '을';
+            if (/[2459]/.test(lastChar)) return '를';
+
+            return '을';
+        }
+
+        /**
+         * 현재 조사 모드에 따른 최종 조사 결정
+         */
+        function resolveParticle(word) {
+            if (particleMode === 'auto') {
+                return getEulReul(word);
+            }
+            return particleMode;
+        }
+
+        /**
+         * HTML 이스케이프 처리 (XSS 방지)
+         */
+        function escapeHTML(str) {
+            return str.replace(/[&<>"']/g, function(match) {
+                const escapeMap = {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                };
+                return escapeMap[match];
+            });
+        }
+
+        /**
+         * 선택된 문구 템플릿에 맞는 줄 배열을 반환하는 헬퍼 함수
+         */
+        function getTemplateLines(safeOrRawName, particle, isHTML = false) {
+            if (currentTemplate === '1') {
+                return [
+                    `${safeOrRawName}, 나의 사랑.`,
+                    `${safeOrRawName}, 나의 빛.`,
+                    `${safeOrRawName}, 나의 어둠.`,
+                    `${safeOrRawName}, 나의 삶.`,
+                    `${safeOrRawName}, 나의 기쁨.`,
+                    `${safeOrRawName}, 나의 슬픔.`,
+                    `${safeOrRawName}, 나의 안식.`,
+                    `${safeOrRawName}, 나의 영혼.`,
+                    `${safeOrRawName}, 나.`
+                ];
+            } else if (currentTemplate === '2') {
+                // 두 번째 문구: 사용자 입력 원문(맞춤법 포함) 그대로 유지
+                return [
+                    `어제 ${safeOrRawName} 카페 다녀왔습니다`,
+                    `${safeOrRawName} 카페가 열린 건 아니고요`,
+                    `그냥 카페에서 ${safeOrRawName} 생각했습니다`,
+                    `카페에 간 건 아니고요`,
+                    `그냥 집에서 커피를 마셨습니다`,
+                    `사실 커피도 안마셨습니다`,
+                    `그냥 ${safeOrRawName}인 상태입니다`
+                ];
+            } else if (currentTemplate === '3') {
+                // 세 번째 문구: 빈 줄 포함 원문 그대로 유지
+                return [
+                    `세상에 70억 명의 ${safeOrRawName} 팬이 있다면, 나는 그들 중 한 명일 것이다.`,
+                    `세상에 1억 명의 ${safeOrRawName} 팬이 있다면, 나 또한 그들 중 한 명일 것이다.`,
+                    `세상에 천만 명의 ${safeOrRawName} 팬이 있다면, 나는 여전히 그들 중 한 명일 것이다.`,
+                    `세상에 백 명의 ${safeOrRawName} 팬이 있다면, 나는 아직도 그들 중 한 명일 것이다.`,
+                    `세상에 한 명의 ${safeOrRawName} 팬이 있다면, 그 사람이 나다.`,
+                    ``,
+                    `세상에 단 한 명의 ${safeOrRawName} 팬도 없다면, 나는 그제서야 이 세상에 없는 것이다.`
+                ];
+            } else {
+                // 네 번째 문구: 사용자 입력 원문 그대로 유지
+                return [
+                    `여러분 제가 오늘 어이 없는 일을 겪었는데요...`,
+                    `원래 탕후루란 게 제철이고 수요 많은 과일들로 만드는 거 아닌가요...?`,
+                    `오늘 탕후루 가게에 갔는데`,
+                    `글쎄 ${safeOrRawName} 탕후루가 없다는 거예요....`,
+                    `${safeOrRawName} 만큼 제철인 게 어디 있다고....`,
+                    `심지어 계절도 안 타서 항상 제철일 텐데....`,
+                    `속상한 마음에 글이라도 남겨 봐요....`
+                ];
+            }
+        }
+
+        /**
+         * 화면에 주접 문구를 렌더링하는 함수
+         */
+        function renderQuote() {
+            const rawName = currentTarget.trim();
+            const displayName = rawName !== '' ? rawName : '[대상]';
+            const particle = rawName !== '' ? resolveParticle(rawName) : (particleMode === 'auto' ? '을' : particleMode);
+
+            // 헤더 배지 업데이트 (대상 입력 시 자연스럽게 동적 업데이트)
+            headerTarget.textContent = rawName !== '' ? rawName : '최애';
+
+            // 지우기 버튼 토글
+            if (rawName.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+
+            // 강조 스타일 클래스 (테마별로 다름)
+            let highlightClass = 'font-bold text-indigo-600';
+            if (currentTheme === 'dark') highlightClass = 'font-bold text-amber-400';
+            if (currentTheme === 'pink') highlightClass = 'font-bold text-pink-600';
+            if (currentTheme === 'classic') highlightClass = 'font-bold underline decoration-stone-400 underline-offset-4 text-stone-900';
+
+            // XSS 방지를 위한 이스케이프 처리
+            const safeName = escapeHTML(displayName);
+            const highlightedName = `<span class="${highlightClass}">${safeName}</span>`;
+
+            // 템플릿별 줄 간격 미세 조정
+            outputText.classList.remove('space-y-2.5', 'space-y-3.5');
+            outputText.classList.add(currentTemplate === '1' ? 'space-y-2.5' : 'space-y-3.5');
+
+            const lines = getTemplateLines(highlightedName, particle, true);
+            outputText.innerHTML = lines.map(line => line === '' ? `<div class="h-2"></div>` : `<p>${line}</p>`).join('');
+        }
+
+        /**
+         * 순수 텍스트(복사용) 생성 함수
+         */
+        function getPlainText() {
+            const rawName = currentTarget.trim();
+            const displayName = rawName !== '' ? rawName : '[대상]';
+            const particle = rawName !== '' ? resolveParticle(rawName) : (particleMode === 'auto' ? '을' : particleMode);
+
+            return getTemplateLines(displayName, particle, false).join('\n');
+        }
+
+        /**
+         * 카드 테마 적용 함수
+         */
+        function applyTheme(theme) {
+            currentTheme = theme;
+
+            // 테마 버튼 스타일 업데이트
+            themeBtns.forEach(btn => {
+                if (btn.dataset.theme === theme) {
+                    btn.className = 'theme-btn py-1.5 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition';
+                } else {
+                    btn.className = 'theme-btn py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition';
+                }
+            });
+
+            // 카드 스타일 초기화 후 테마 적용
+            quoteCard.className = 'card-transition rounded-3xl p-7 sm:p-10 shadow-xl relative overflow-hidden';
+            const spacingClass = currentTemplate === '1' ? 'space-y-2.5' : 'space-y-3.5';
+            outputText.className = `${spacingClass} text-base sm:text-lg leading-relaxed break-keep`;
+
+            if (theme === 'minimal') {
+                quoteCard.classList.add('bg-white', 'border', 'border-slate-200', 'text-slate-800');
+                outputText.classList.add('font-sans', 'font-medium');
+                quoteIcon.className = 'text-indigo-500/20 mb-4';
+                cardFooter.className = 'mt-8 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400';
+            } else if (theme === 'dark') {
+                quoteCard.classList.add('bg-slate-900', 'border', 'border-slate-800', 'text-slate-100');
+                outputText.classList.add('font-sans', 'font-medium');
+                quoteIcon.className = 'text-amber-400/25 mb-4';
+                cardFooter.className = 'mt-8 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500';
+            } else if (theme === 'pink') {
+                quoteCard.classList.add('bg-gradient-to-br', 'from-pink-50', 'via-rose-50', 'to-purple-50', 'border', 'border-pink-200', 'text-slate-800');
+                outputText.classList.add('font-sans', 'font-medium');
+                quoteIcon.className = 'text-pink-400/30 mb-4';
+                cardFooter.className = 'mt-8 pt-4 border-t border-pink-200/60 flex items-center justify-between text-xs text-pink-400';
+            } else if (theme === 'classic') {
+                quoteCard.classList.add('bg-[#faf8f5]', 'border', 'border-stone-300', 'text-stone-800');
+                outputText.classList.add('font-serif', 'font-normal');
+                quoteIcon.className = 'text-stone-400/30 mb-4';
+                cardFooter.className = 'mt-8 pt-4 border-t border-stone-200 flex items-center justify-between text-xs text-stone-400 font-serif';
+            }
+
+            renderQuote();
+        }
+
+        /**
+         * 커스텀 토스트 메시지 출력 함수
+         */
+        let toastTimeout;
+        function showToast(message, icon = '✅') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.textContent = message;
+            toastIcon.textContent = icon;
+
+            toast.classList.remove('hidden', 'toast-enter');
+            void toast.offsetWidth; // 리플로우 강제 실행으로 애니메이션 재시작
+            toast.classList.add('toast-enter');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2500);
+        }
+
+        // 이벤트 리스너: 실시간 입력 감지
+        targetInput.addEventListener('input', (e) => {
+            currentTarget = e.target.value;
+            renderQuote();
+        });
+
+        // 이벤트 리스너: 지우기 버튼
+        clearBtn.addEventListener('click', () => {
+            currentTarget = '';
+            targetInput.value = '';
+            targetInput.focus();
+            renderQuote();
+        });
+
+        // 이벤트 리스너: 문구 템플릿 전환
+        templateBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentTemplate = btn.dataset.template;
+
+                // 버튼 활성화 스타일 업데이트
+                templateBtns.forEach(b => {
+                    if (b.dataset.template === currentTemplate) {
+                        b.className = 'template-btn py-2.5 px-3 text-xs sm:text-sm font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition cursor-pointer';
+                    } else {
+                        b.className = 'template-btn py-2.5 px-3 text-xs sm:text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                    }
+                });
+
+                renderQuote();
+            });
+        });
+
+        // 이벤트 리스너: 조사 수동/자동 선택
+        particleBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                particleMode = btn.dataset.mode;
+                particleBtns.forEach(b => {
+                    if (b.dataset.mode === particleMode) {
+                        b.className = 'particle-btn py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition';
+                    } else {
+                        b.className = 'particle-btn py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900 transition';
+                    }
+                });
+                renderQuote();
+            });
+        });
+
+        // 이벤트 리스너: 테마 선택
+        themeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                applyTheme(btn.dataset.theme);
+            });
+        });
+
+        // 이벤트 리스너: 클립보드 복사 (iFrame 환경 호환 execCommand 방식 포함)
+        copyBtn.addEventListener('click', () => {
+            const textToCopy = getPlainText();
+            const textArea = document.createElement('textarea');
+            textArea.value = textToCopy;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast('문구가 클립보드에 복사되었습니다!', '📋');
+                } else {
+                    showToast('복사에 실패했습니다. 직접 드래그해서 복사해 주세요.', '⚠️');
+                }
+            } catch (err) {
+                showToast('복사 중 오류가 발생했습니다.', '⚠️');
+            }
+
+            document.body.removeChild(textArea);
+        });
+
+        // 이벤트 리스너: 카드를 PNG 이미지로 저장
+        saveImgBtn.addEventListener('click', async () => {
+            const originalBtnHTML = saveImgBtn.innerHTML;
+            saveImgBtn.disabled = true;
+            saveImgBtn.innerHTML = `<span class="animate-pulse">이미지 생성 중...</span>`;
+
+            try {
+                const canvas = await html2canvas(quoteCard, {
+                    scale: 2, // 고해상도 출력
+                    useCORS: true,
+                    backgroundColor: null
+                });
+
+                const link = document.createElement('a');
+                const fileNameTarget = currentTarget.trim() || '주접문구';
+                link.download = `${fileNameTarget}_팬선언문.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+
+                showToast('카드가 이미지로 저장되었습니다!', '🖼️');
+            } catch (error) {
+                console.error('이미지 저장 오류:', error);
+                showToast('이미지 저장에 실패했습니다.', '⚠️');
+            } finally {
+                saveImgBtn.disabled = false;
+                saveImgBtn.innerHTML = originalBtnHTML;
+            }
+        });
+
+        // 초기 렌더링 실행
+        renderQuote();
+    </script>
+</body>
+</html>
